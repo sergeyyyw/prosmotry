@@ -66,9 +66,42 @@ a{color:inherit}
 .ch p{color:var(--soft);font-size:15px;line-height:1.35}
 .ch p+p{margin-top:8px}
 
-.sort{display:flex;gap:22px;margin:28px 0 6px}
-.sort button{padding:0;min-height:44px;color:var(--soft);font-weight:600;border-radius:12px}
-.sort button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 -3px 0 var(--brick);border-radius:0}
+.tabs{display:flex;gap:22px;margin:28px 0 12px;border-bottom:1px solid var(--line)}
+.tabs button{padding:0;min-height:46px;color:var(--soft);font-weight:700}
+.tabs button[aria-selected=true]{color:var(--text);box-shadow:inset 0 -3px 0 var(--brick)}
+.sort{display:flex;gap:6px;margin:0 0 4px -12px}
+.sort button{padding:0 12px;min-height:44px;color:var(--soft);font-weight:600;font-size:15px}
+.sort button[aria-pressed=true]{color:var(--text);text-decoration:underline;text-decoration-color:var(--brick);text-decoration-thickness:2px;text-underline-offset:6px}
+
+.part{margin-top:34px}
+.part:first-child{margin-top:14px}
+.part h2{font-size:19px;font-weight:700;margin-bottom:4px}
+.part .hint{color:var(--soft);font-size:15px;margin-bottom:12px}
+.facts{margin:0}
+.facts div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.facts div:last-child{border-bottom:0}
+.facts dt{color:#e6dcfb}
+.facts dd{margin:0;font-weight:800;font-size:20px;text-align:right;white-space:nowrap}
+.bars{list-style:none;padding:0;margin-top:10px}
+.bars li{padding:7px 0}
+.bars .lab{display:flex;justify-content:space-between;gap:14px;font-size:15px;margin-bottom:5px}
+.bars .lab span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .lab b{font-weight:700;flex:none}
+.bars i{display:block;height:12px;min-width:3px;border-radius:0 4px 4px 0;background:var(--brick)}
+.split{display:flex;gap:2px;height:22px;margin:12px 0 10px}
+.split i{min-width:3px}
+.split i:last-child{border-radius:0 4px 4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:12px;height:12px;border-radius:3px}
+.lead{font-size:20px;font-weight:700;line-height:1.3;margin:14px 0 0}
+.plot{position:relative;margin-top:12px;touch-action:pan-y}
+.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.plot text{fill:var(--soft);font:500 12px var(--round)}
+.tip{position:absolute;top:-6px;background:#fff;color:#2b1260;border-radius:9px;padding:5px 9px;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;transform:translateX(-50%)}
+.who p{color:#e6dcfb}
+.who .main{display:block;width:100%;margin-top:10px;text-align:center}
+.who .quiet{min-height:44px;color:var(--brick);font-weight:600;padding:0}
 .list{list-style:none;padding:0}
 .list a{display:flex;gap:13px;align-items:center;padding:11px 0;text-decoration:none;border-bottom:1px solid var(--line)}
 .list li:last-child a{border-bottom:0}
@@ -117,10 +150,17 @@ a{color:inherit}
     <p class="since" id="since"></p>
   </section>
   <section class="channels" id="channels" aria-label="Каналы"></section>
+  <div class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-t="videos">Видео</button><button role="tab" data-t="stats">Статистика</button><button role="tab" data-t="who">Кто смотрит</button>
+  </div>
+  <section id="stats" hidden></section>
+  <section id="who" class="who" hidden></section>
+  <div id="videos">
   <div class="sort" id="sort" role="group" aria-label="Порядок видео">
     <button data-s="new">Новые</button><button data-s="top">Популярные</button><button data-s="up">Растут</button>
   </div>
   <ul class="list" id="list"></ul>
+  </div>
 </main>
 
 <main id="setup" class="setup" hidden>
@@ -238,7 +278,7 @@ async function load(){
   const v=vr.flatMap(r=>r.items||[]).map(x=>({
     id:x.id, ch:x.snippet.channelId, name:x.snippet.title, at:x.snippet.publishedAt,
     pic:https(x.snippet.thumbnails?.medium?.url||x.snippet.thumbnails?.default?.url),
-    views:+(x.statistics.viewCount||0), likes:+(x.statistics.likeCount||0) }));
+    views:+(x.statistics.viewCount||0), likes:+(x.statistics.likeCount||0), com:+(x.statistics.commentCount||0) }));
   // лимит 10 000 запросов в сутки: при большом числе видео обновляем реже, чтобы хватило на весь день
   const one=cr.length+vr.length, lists=live.reduce((s,id)=>s+Math.max(1,Math.ceil(ids[id].length/50)),0)*144;
   every=Math.max(MIN_EVERY,Math.ceil(86400*one/Math.max(500,9500-lists)));
@@ -258,7 +298,7 @@ async function refresh(){
     // добавленный канал сравниваем с моментом добавления, а не с нулём
     const now=snap(fresh);
     for(const id in now.s) if(!(id in base.s)){ base.s[id]=now.s[id]; for(const x of fresh.v) if(x.ch===id) base.v[x.id]=x.views }
-    data=fresh; store.set('data',data); store.set('base',base);
+    data=fresh; store.set('data',data); store.set('base',base); remember();
     note(''); render();
   }catch(e){
     if(my!==run) return;
@@ -309,6 +349,9 @@ function render(){
     b.onclick=()=>{ pick=pick===c.id?null:c.id; shown=''; render() };
     return b }));
 
+  showTab();
+  if(tab==='stats') renderStats(vids,have);
+  if(tab==='who') renderWho();
   for(const b of $('sort').children) b.setAttribute('aria-pressed',b.dataset.s===sort);
   const by={new:(a,b)=>b.at.localeCompare(a.at),top:(a,b)=>b.views-a.views,up:(a,b)=>gainV(b)-gainV(a)||b.views-a.views}[sort];
   $('list').replaceChildren(...[...vids].sort(by).map(x=>{
@@ -320,6 +363,183 @@ function render(){
     a.append(im,mid,n); li.append(a); return li }));
   if(!vids.length) $('list').append(el('li','empty','Здесь появятся видео, как только вы опубликуете первое.'));
 }
+
+/* ---------- вкладки ---------- */
+const day = (t=Date.now()) => { const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') };
+const dayName = k => { const [y,m,d]=k.split('-'); return new Date(y,m-1,d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}) };
+const one = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const pct = n => (n>0&&n<1?'меньше 1':Math.round(n))+' %';
+// раз в день запоминаем итог каждого канала, чтобы рисовать рост
+let hist=store.get('hist',{});
+function remember(){
+  const row={}; for(const id in data.ch) row[id]=[data.v.reduce((s,x)=>s+(x.ch===id?x.views:0),0),data.ch[id].subs];
+  hist[day()]=row; for(const k of Object.keys(hist).sort().slice(0,-180)) delete hist[k];
+  store.set('hist',hist);
+}
+function part(title,hint,...kids){ const d=el('div','part'); d.append(el('h2','',title)); if(hint) d.append(el('p','hint',hint)); d.append(...kids); return d }
+function facts(rows){ const d=el('dl','facts'); for(const [k,v] of rows){ const r=el('div'); r.append(el('dt','',k),el('dd','',v)); d.append(r) } return d }
+function bars(rows,fmt){ const max=Math.max(...rows.map(r=>r[1]),0)||1, u=el('ul','bars');
+  for(const [k,v] of rows){ const li=el('li'), l=el('div','lab'), b=el('i'); l.append(el('span','',k),el('b','',fmt(v))); b.style.width=v/max*100+'%'; if(!v) b.style.visibility='hidden'; li.append(l,b); u.append(li) } return u }
+const NS='http://www.w3.org/2000/svg';
+const sv=(t,a,txt)=>{ const e=document.createElementNS(NS,t); for(const k in a)e.setAttribute(k,a[k]); if(txt!=null)e.textContent=txt; return e };
+function nice(max){ const p=10**Math.floor(Math.log10(max||1)); for(const m of [1,1.2,1.6,2,3,4,5,6,8,10]) if(m*p>=max) return Math.max(m*p,2); return max }
+// rows: [[дата,число]…]; kind: columns (просмотры за день) или line (итог на день)
+function plot(rows,kind,label){
+  const W=360,H=170,L=kind==='line'?58:2,R=8,T=26,B=24, box=el('div','plot'), g=sv('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':label+': '+rows.map(x=>dayName(x[0])+' '+num(x[1])).join(', ')});
+  const vals=rows.map(x=>x[1]), lo=kind==='line'?Math.min(...vals):0, top=kind==='line'?Math.max(...vals):nice(Math.max(...vals)), span=(top-lo)||1;
+  const y=v=>H-B-(v-lo)/span*(H-T-B), step=(W-L-R)/(kind==='line'?Math.max(1,rows.length-1):rows.length);
+  // на линии расстояние между точками равно реальному числу дней
+  const ts=rows.map(x=>Date.parse(x[0])), x=i=>kind==='line'?L+4+(ts[i]-ts[0])/((ts.at(-1)-ts[0])||1)*(W-L-R-4):L+step*(i+.5);
+  for(const v of kind==='line'?[lo,top]:[0,top/2,top]){ g.append(sv('line',{x1:0,x2:W,y1:y(v),y2:y(v),stroke:'#5536a0','stroke-width':1})); if(v||kind==='line') g.append(sv('text',{x:0,y:y(v)-5},num(Math.round(v)))) }
+  if(kind==='line'){ g.append(sv('polyline',{points:rows.map((r,i)=>x(i)+','+y(r[1])).join(' '),fill:'none',stroke:'#ffc62e','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+    g.append(sv('circle',{cx:x(rows.length-1),cy:y(vals.at(-1)),r:5,fill:'#ffc62e',stroke:'#2b1260','stroke-width':2})) }
+  else rows.forEach((r,i)=>{ if(!r[1]) return; const w=Math.min(24,step-2), h=y(0)-y(r[1]), q=Math.min(4,w/2,h), a=x(i)-w/2;
+    g.append(sv('path',{d:`M${a} ${y(0)}v${-(h-q)}q0 ${-q} ${q} ${-q}h${w-2*q}q${q} 0 ${q} ${q}v${h-q}z`,fill:'#ffc62e'})) });
+  g.append(sv('text',{x:kind==='line'?L:0,y:H-6},dayName(rows[0][0])),sv('text',{x:W,y:H-6,'text-anchor':'end'},dayName(rows.at(-1)[0])));
+  const mark=sv('line',{y1:T,y2:H-B,stroke:'#fff','stroke-width':1,visibility:'hidden'}), tip=el('div','tip'); tip.hidden=true; g.append(mark); box.append(g,tip);
+  const show=e=>{ const b=g.getBoundingClientRect(), px=(e.clientX-b.left)/b.width*W; let k=0; rows.forEach((_,i)=>{ if(Math.abs(x(i)-px)<Math.abs(x(k)-px)) k=i });
+    mark.setAttribute('x1',x(k)); mark.setAttribute('x2',x(k)); mark.setAttribute('visibility','visible'); tip.hidden=false; tip.textContent=dayName(rows[k][0])+': '+num(rows[k][1]);
+    const half=tip.offsetWidth/2; tip.style.left=Math.min(b.width-half,Math.max(half,x(k)/W*b.width))+'px' };
+  const hide=()=>{ tip.hidden=true; mark.setAttribute('visibility','hidden') };
+  g.onpointermove=show; g.onpointerdown=show; g.onpointerleave=hide;
+  return box;
+}
+
+function renderStats(vids,have){
+  const sum=k=>vids.reduce((s,x)=>s+(x[k]||0),0), v=sum('views'), n=vids.length;
+  const mine=pick?[pick]:have.map(c=>c.id), subs=mine.every(id=>data.ch[id].subs!=null)?mine.reduce((s,id)=>s+data.ch[id].subs,0):null;
+  if(!n) return $('stats').replaceChildren(el('p','empty','Статистика появится после первого видео.'));
+  const week=vids.filter(x=>Date.now()-Date.parse(x.at)<7*864e5), sorted=vids.map(x=>x.views).sort((a,b)=>a-b), mid=sorted[n>>1], med=n%2?mid:(mid+sorted[n/2-1])/2;
+  const speed=x=>x.views/Math.max(1,(Date.now()-Date.parse(x.at))/864e5);
+  const pop=vids.filter(x=>x.views>=50).map(x=>[clean(x.name),x.likes/x.views*100]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const days=Object.keys(hist).sort().filter(k=>mine.every(id=>hist[k][id])).map(k=>[k,mine.reduce((s,id)=>s+hist[k][id][0],0)]);
+  const out=[part('Главное','',facts([
+    ...(subs!=null?[['Подписчики',num(subs)]]:[]),
+    ['Видео',num(n)],['Вышло за 7 дней',num(week.length)],
+    ['В среднем на видео',num(Math.round(v/n))+' '+plural(Math.round(v/n),'просмотр','просмотра','просмотров')],
+    ['Типичное видео',num(Math.round(med))+' '+plural(Math.round(med),'просмотр','просмотра','просмотров')],
+    ['Лайки',num(sum('likes'))],['Комментарии',num(sum('com'))],
+    ...(v?[['Лайков на 100 просмотров',one.format(sum('likes')/v*100)]]:[]),
+    ...(subs?[['Просмотров на одного подписчика',num(Math.round(v/subs))]]:[]),
+  ])),
+  part('Быстрее всех набирают','Просмотров в день в среднем с момента выхода.',bars(vids.map(x=>[clean(x.name),speed(x)]).sort((a,b)=>b[1]-a[1]).slice(0,5),x=>num(Math.round(x))))];
+  if(pop.length) out.push(part('Больше всего нравятся','Лайков на 100 просмотров.',bars(pop,x=>one.format(x))));
+  out.push(days.length>1?part('Рост просмотров','Общее число по дням, когда вы открывали приложение.',plot(days,'line','Рост просмотров'))
+    :part('Рост просмотров','График появится завтра: приложение запоминает цифры в каждый день, когда вы его открываете.'));
+  $('stats').replaceChildren(...out);
+}
+
+/* ---------- кто смотрит: вход владельца в Google ---------- */
+const CLIENT='';                      // Client ID не секретный, его можно вписать сюда
+const SCOPE='https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly';
+let client=CLIENT||store.get('client',''), aud=store.get('aud',{}), whoMsg='', whoBusy=false;
+const AGE={'age13-17':'13–17 лет','age18-24':'18–24 года','age25-34':'25–34 года','age35-44':'35–44 года','age45-54':'45–54 года','age55-64':'55–64 года','age65-':'65 лет и старше'};
+const FROM={SHORTS:'Лента Shorts',SUBSCRIBER:'Главная и подписки',YT_CHANNEL:'Страницы каналов',YT_SEARCH:'Поиск YouTube',RELATED_VIDEO:'Рекомендации у других видео',EXT_URL:'Другие сайты и приложения',NO_LINK_OTHER:'Прямые ссылки',NO_LINK_EMBEDDED:'Встроенные плееры',NOTIFICATION:'Уведомления',PLAYLIST:'Плейлисты',YT_OTHER_PAGE:'Другие страницы YouTube',YT_PLAYLIST_PAGE:'Страницы плейлистов',HASHTAGS:'Хештеги',SOUND_PAGE:'Страницы звуков',END_SCREEN:'Конечные заставки',ADVERTISING:'Реклама',VIDEO_REMIXES:'Ремиксы'};
+const DEV={MOBILE:'Телефон',DESKTOP:'Компьютер',TABLET:'Планшет',TV:'Телевизор',GAME_CONSOLE:'Игровая приставка'};
+function login(id){
+  const state=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  store.set('oauth',{state,id,t:Date.now()});
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:client,redirect_uri:location.origin+location.pathname,response_type:'token',scope:SCOPE,state,prompt:'select_account consent'});
+}
+async function owner(url,params,token){
+  let r; try{ r=await fetch(url+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+token},cache:'no-store'}) }
+  catch{ throw new Fail('net','Нет связи с YouTube. Попробуйте войти ещё раз.') }
+  if(r.ok) return r.json();
+  const e=(await r.json().catch(()=>({}))).error||{}, why=JSON.stringify(e);
+  if(/SERVICE_DISABLED|accessNotConfigured/i.test(why)) throw new Fail('api','В проекте Google не включён YouTube Analytics API. Включите его и войдите снова через пару минут.');
+  if(/insufficient/i.test(why)) throw new Fail('scope','Google не дал доступ к статистике. При входе отметьте обе галочки.');
+  throw new Fail('own','YouTube не отдал статистику зрителей. Попробуйте войти ещё раз.');
+}
+async function audience(token){
+  const me=(await owner(API+'channels',{part:'snippet',mine:true},token)).items?.[0];
+  if(!me) throw new Fail('own','В этом аккаунте Google нет канала YouTube. Войдите в тот, где ваш канал.');
+  if(!chans.some(c=>c.id===me.id)) throw new Fail('own','Вы вошли в канал «'+me.snippet.title+'», а его нет в приложении. Выберите при входе другой канал или добавьте этот в настройках.');
+  const q=(metrics,dimensions,extra)=>owner('https://youtubeanalytics.googleapis.com/v2/reports',{ids:'channel==MINE',startDate:'2015-01-01',endDate:day(),metrics,...(dimensions&&{dimensions}),...extra},token).then(x=>x.rows||[]);
+  const jobs=[q('viewerPercentage','ageGroup,gender'),q('views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,shares,subscribersGained,subscribersLost'),
+    q('views','country',{sort:'-views',maxResults:50}),q('views','insightTrafficSourceType',{sort:'-views'}),q('views','subscribedStatus'),q('views','deviceType',{sort:'-views'}),
+    q('views','day',{startDate:day(Date.now()-28*864e5),sort:'day'})];
+  const got=await Promise.allSettled(jobs), bad=got.filter(x=>x.status==='rejected');
+  if(bad.length===got.length) throw bad[0].reason;
+  const [demo,sum,country,from,sub,dev,days]=got.map(x=>x.status==='fulfilled'?x.value:null);
+  aud[me.id]={t:Date.now(),demo,sum:sum?.[0]||null,country,from,sub,dev,days}; store.set('aud',aud);
+  return me.id;
+}
+function returned(){
+  if(!/(^|[#&])(access_token|error)=/.test(location.hash)) return false;
+  const h=new URLSearchParams(location.hash.slice(1)), was=store.get('oauth',null);
+  history.replaceState(null,'',location.pathname); store.set('oauth',null);
+  tab='who';
+  if(!was||h.get('state')!==was.state||Date.now()-was.t>30*60e3) whoMsg='Вход не завершился. Попробуйте ещё раз.';
+  else if(h.get('error')) whoMsg=h.get('error')==='access_denied'?'Вход отменён. Без него YouTube не показывает, кто смотрит.':'Google не пустил: '+h.get('error');
+  else{ whoBusy=true; audience(h.get('access_token')).then(id=>{ whoMsg=''; if(pick&&pick!==id) pick=null }).catch(e=>{ whoMsg=e.kind?e.message:'Не получилось прочитать статистику зрителей.' }).finally(()=>{ whoBusy=false; renderWho(); if(data) render() }) }
+  return true;
+}
+// складываем каналы: доли взвешиваем по просмотрам, чтобы маленький канал не весил как большой
+function merge(ids,k){ const m=new Map(); for(const id of ids) for(const [a,n] of aud[id][k]||[]) m.set(a,(m.get(a)||0)+n); return [...m] }
+function share(rows,names,keep=6){
+  const all=rows.reduce((s,r)=>s+r[1],0)||1, a=[...rows].sort((x,y)=>y[1]-x[1]).map(([k,n])=>[names(k),n/all*100]);
+  return a.length>keep+1?[...a.slice(0,keep),['Остальные',a.slice(keep).reduce((s,r)=>s+r[1],0)]]:a;
+}
+function connect(){
+  const list=chans.filter(c=>!pick||c.id===pick), out=[];
+  if(!client){
+    const f=el('div','field'), i=el('input'), b=el('button','main','Сохранить'); b.style.cssText='width:auto;margin:0'; i.placeholder='…apps.googleusercontent.com'; i.setAttribute('aria-label','Client ID'); i.autocomplete='off'; i.autocapitalize='off'; i.spellcheck=false;
+    b.onclick=()=>{ const v=i.value.trim(); if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){ whoMsg='Client ID заканчивается на .apps.googleusercontent.com. Скопируйте его целиком.'; return renderWho() } client=v; store.set('client',v); whoMsg=''; renderWho() };
+    f.append(i,b);
+    out.push(part('Осталось подключить вход Google','Возраст и пол зрителей YouTube показывает только владельцу канала. Для входа нужен Client ID из вашего проекта Google.',f));
+    return out;
+  }
+  for(const c of list) if(!aud[c.id]){ const b=el('button','main','Войти: '+c.name); b.onclick=()=>login(c.id); out.push(b) }
+  return out;
+}
+function renderWho(){
+  const box=$('who'), out=[];
+  // пока человек вводит Client ID, не перерисовываем поле под ним
+  if(!whoMsg&&box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&!client) return;
+  if(whoMsg){ const m=el('p','note',whoMsg); m.setAttribute('role','alert'); out.push(m) }
+  if(whoBusy){ out.push(el('p','empty','Читаю статистику зрителей')); return box.replaceChildren(...out) }
+  const ids=chans.map(c=>c.id).filter(id=>aud[id]&&(!pick||id===pick)), name=id=>chans.find(c=>c.id===id)?.name;
+  const more=connect();
+  if(!ids.length){
+    if(client) out.push(part('Кто смотрит ваши видео','Войдите в Google-аккаунт канала. Приложение получит только просмотр статистики и ничего не сможет менять.',...more)); else out.push(...more);
+    return box.replaceChildren(...out);
+  }
+  const views=id=>aud[id].sum?.[0]||1, withDemo=ids.filter(id=>aud[id].demo?.length);
+  if(withDemo.length){
+    const tot=withDemo.reduce((s,id)=>s+views(id),0), age={}, sex={female:0,male:0,other:0}, cell={};
+    for(const id of withDemo) for(const [a,g,p] of aud[id].demo){ const w=p*views(id)/tot, k=g==='female'||g==='male'?g:'other'; age[a]=(age[a]||0)+w; sex[k]+=w; cell[a+'|'+k]=(cell[a+'|'+k]||0)+w }
+    const [ba,bg]=Object.entries(cell).sort((x,y)=>y[1]-x[1])[0][0].split('|');
+    out.push(el('p','lead','Чаще всего смотрят '+({female:'женщины и девушки',male:'мужчины и парни',other:'зрители'}[bg])+' '+(AGE[ba]||ba).replace('года','лет')));
+    const G=[['female','Женщины','#d9622b'],['male','Мужчины','#2f9ad6'],['other','Не указали','#8a83a0']].filter(x=>sex[x[0]]>0), bar=el('div','split'), leg=el('div','legend');
+    bar.setAttribute('role','img'); bar.setAttribute('aria-label',G.map(x=>x[1]+' '+pct(sex[x[0]])).join(', '));
+    for(const [k,t,c] of G){ const i=el('i'); i.style.cssText='flex:'+sex[k]+' 1 0;background:'+c; bar.append(i); const l=el('span'), d=el('i'); d.style.background=c; l.append(d,t+' ',el('b','',pct(sex[k]))); leg.append(l) }
+    out.push(part('Женщины и мужчины','',bar,leg));
+    out.push(part('Возраст','YouTube считает зрителей от 13 лет. Дети младше сюда не попадают.',bars(Object.keys(AGE).map(a=>[AGE[a],age[a]||0]),pct)));
+    const no=ids.filter(id=>!withDemo.includes(id)); if(no.length) out.push(el('p','hint','Без канала '+no.map(id=>'«'+name(id)+'»').join(', ')+': там пока мало зрителей для возраста и пола.'));
+  }else out.push(part('Возраст и пол','YouTube пока их не показывает: зрителей слишком мало, чтобы не раскрывать отдельных людей. Данные появятся, когда просмотров станет больше.'));
+
+  const sums=ids.map(id=>aud[id].sum).filter(Boolean);
+  if(sums.length){ const t=i=>sums.reduce((s,r)=>s+(r[i]||0),0), w=i=>sums.reduce((s,r)=>s+(r[i]||0)*r[0],0)/(t(0)||1), hrs=t(1)/60;
+    const sub=merge(ids,'sub'), sa=sub.reduce((s,r)=>s+r[1],0), ss=sub.find(r=>r[0]==='SUBSCRIBED')?.[1]||0;
+    out.push(part('Как смотрят','',facts([['Смотрели всего',hrs<10?one.format(hrs)+' ч':num(Math.round(hrs))+' ч'],['В среднем за просмотр',Math.round(w(2))+' с'],['Досматривают в среднем',Math.round(w(3))+' % видео'],
+      ...(sa?[['Просмотры от подписчиков',pct(ss/sa*100)]]:[]),['Поделились',num(t(4))],['Подписались',num(t(5))],['Отписались',num(t(6))]]))) }
+  let reg; try{ reg=new Intl.DisplayNames('ru',{type:'region'}) }catch{}
+  const land=k=>{ try{ return k==='ZZ'?'Неизвестно':reg?.of(k)||k }catch{ return k } };
+  for(const [k,t,f] of [['country','Страны',land],['from','Откуда приходят',x=>FROM[x]||'Другое'],['dev','На чём смотрят',x=>DEV[x]||'Другое']]){ const rows=merge(ids,k); if(rows.length) out.push(part(t,'',bars(share(rows,f),pct))) }
+  const days=merge(ids,'days').sort((a,b)=>a[0].localeCompare(b[0]));
+  if(days.length>1) out.push(part('Просмотры по дням','За последние 28 дней. Самые свежие дни YouTube присылает с опозданием.',plot(days,'columns','Просмотры по дням')));
+  const foot=part('Обновить','Данные на '+when(Math.min(...ids.map(id=>aud[id].t)))+'. Они меняются медленно, входить заново каждый день не нужно.');
+  if(client) for(const id of ids){ const b=el('button','quiet','Обновить: '+name(id)); b.style.display='block'; b.onclick=()=>login(id); foot.append(b) }
+  out.push(...(more.length?[part('Ещё не подключены','',...more)]:[]),foot);
+  box.replaceChildren(...out);
+}
+let tab='videos';
+function showTab(){
+  for(const b of $('tabs').children) b.setAttribute('aria-selected',b.dataset.t===tab);
+  $('videos').hidden=tab!=='videos'; $('stats').hidden=tab!=='stats'; $('who').hidden=tab!=='who';
+}
+$('tabs').onclick=e=>{ const t=e.target.dataset?.t; if(t){ tab=t; showTab(); if(data) render() } };
+
 function tick(){
   if($('live').hidden||document.hidden) return;
   const left=Math.ceil((nextAt-Date.now())/1000);
@@ -373,6 +593,8 @@ $('save').onclick=async()=>{
   try{ if(k!==key) await api('channels',{part:'id',id:chans[0].id},k); key=k; store.set('key',k); open('live') }
   catch(e){ err(e.message) }finally{ $('save').disabled=false }
 };
+addEventListener('hashchange',()=>{ if(returned()){ showTab(); renderWho() } });
+returned(); showTab();
 open(key?'live':'setup');
 })();
 </script>
