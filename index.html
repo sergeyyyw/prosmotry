@@ -430,7 +430,7 @@ function renderStats(vids,have){
 }
 
 /* ---------- кто смотрит: вход владельца в Google ---------- */
-const CLIENT='';                      // Client ID не секретный, его можно вписать сюда
+const CLIENT='438298101916-93fhmhak6grietj862hukbkov1vhqunk.apps.googleusercontent.com';                      // Client ID не секретный, его можно вписать сюда
 const SCOPE='https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly';
 let client=CLIENT||store.get('client',''), aud=store.get('aud',{}), whoMsg='', whoBusy=false;
 const AGE={'age13-17':'13–17 лет','age18-24':'18–24 года','age25-34':'25–34 года','age35-44':'35–44 года','age45-54':'45–54 года','age55-64':'55–64 года','age65-':'65 лет и старше'};
